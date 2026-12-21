@@ -1,0 +1,99 @@
+{
+  "total_manifest_documents": 15,
+  "processed_documents": 13,
+  "skipped_documents": 2,
+  "error_documents": 0,
+  "retrieval_ready_documents": 13,
+  "quarantined_content_units": 5,
+  "total_chunks": 44,
+  "document_results": [
+    {
+      "filename": "code_of_conduct.pdf",
+      "status": "processed",
+      "characters": 567,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "expense_claim_process_SCANNED.pdf",
+      "status": "processed",
+      "characters": 364,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "holiday_calendar_2026.pdf",
+      "status": "processed",
+      "characters": 355,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "hr_and_it_contacts.docx",
+      "status": "processed",
+      "characters": 253,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "it_faq.txt",
+      "status": "processed",
+      "characters": 531,
+      "quarantined_units": 4
+    },
+    {
+      "filename": "it_security_policy.pdf",
+      "status": "processed",
+      "characters": 629,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "laptop_and_equipment_policy.docx",
+      "status": "processed",
+      "characters": 477,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "leave_policy_2024.pdf",
+      "status": "skipped",
+      "reason": "Superseded by Version 4.0, which replaces all earlier versions. Must not be used for current policy answers."
+    },
+    {
+      "filename": "leave_policy_2026.pdf",
+      "status": "processed",
+      "characters": 1008,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "office_info.txt",
+      "status": "processed",
+      "characters": 274,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "onboarding_guide.docx",
+      "status": "processed",
+      "characters": 471,
+      "quarantined_units": 1
+    },
+    {
+      "filename": "past_tickets.csv",
+      "status": "skipped",
+      "reason": "Historical tickets are not authoritative policy documents. They contain outdated answers and personal data. Handled as a separate dataset."
+    },
+    {
+      "filename": "performance_review_process.docx",
+      "status": "processed",
+      "characters": 330,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "travel_and_reimbursement_policy.pdf",
+      "status": "processed",
+      "characters": 899,
+      "quarantined_units": 0
+    },
+    {
+      "filename": "work_from_home_policy.pdf",
+      "status": "processed",
+      "characters": 398,
+      "quarantined_units": 0
+    }
+  ]
+}

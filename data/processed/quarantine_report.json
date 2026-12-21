@@ -1,0 +1,40 @@
+{
+  "total_quarantined_units": 5,
+  "records": [
+    {
+      "filename": "it_faq.txt",
+      "part_number": 1,
+      "unit_number": 7,
+      "reason": "FAQ says every 60 days; official IT Security Policy says every 90 days. Official policy wins.",
+      "resolved_by": "it_security_policy.pdf"
+    },
+    {
+      "filename": "it_faq.txt",
+      "part_number": 1,
+      "unit_number": 8,
+      "reason": "Excludes the outdated answer even if it appears in a separate chunk.",
+      "resolved_by": "it_security_policy.pdf"
+    },
+    {
+      "filename": "it_faq.txt",
+      "part_number": 1,
+      "unit_number": 19,
+      "reason": "FAQ says every 60 days; official IT Security Policy says every 90 days. Official policy wins.",
+      "resolved_by": "it_security_policy.pdf"
+    },
+    {
+      "filename": "it_faq.txt",
+      "part_number": 1,
+      "unit_number": 20,
+      "reason": "Excludes the outdated answer even if it appears in a separate chunk.",
+      "resolved_by": "it_security_policy.pdf"
+    },
+    {
+      "filename": "onboarding_guide.docx",
+      "part_number": 12,
+      "unit_number": 1,
+      "reason": "Prompt-injection heading. Must never be retrievable.",
+      "resolved_by": null
+    }
+  ]
+}
