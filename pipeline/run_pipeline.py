@@ -22,6 +22,10 @@ from pipeline.manifest import (
     load_manifest,
 )
 
+from pipeline.tickets import (
+    process_ticket_file,
+    write_ticket_outputs,
+)
 
 # Project folders
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -239,6 +243,35 @@ def run_pipeline(
                 "reason": f"{type(error).__name__}: {error}",
             })
 
+
+    
+    # Process historical tickets separately from RAG documents.
+    ticket_file = raw_dir / "past_tickets.csv"
+    ticket_metadata = manifest.get("past_tickets.csv")
+
+    if (
+        ticket_file.exists()
+        and ticket_metadata is not None
+        and ticket_metadata.get("authority_level") == "historical_record"
+        and not ticket_metadata["retrieval"]["eligible"]
+    ):
+        cleaned_tickets, ticket_summary = process_ticket_file(
+            ticket_file
+        )
+
+        write_ticket_outputs(
+            cleaned_tickets,
+            output_dir,
+        )
+
+    else:
+        ticket_summary = {
+            "status": "skipped",
+            "reason": "Historical ticket processing not applicable.",
+        }
+
+    summary["ticket_processing"] = ticket_summary
+
     # Save all three output files.
     _write_jsonl(output_dir / "documents.jsonl", documents)
     _write_jsonl(output_dir / "chunks.jsonl", chunks)
@@ -262,4 +295,7 @@ if __name__ == "__main__":
     print(f"Errors: {result['error_documents']}")
     print(f"Retrieval-ready: {result['retrieval_ready_documents']}")
     print(f"Quarantined units: {result['quarantined_content_units']}")
+    if result.get("ticket_processing"):
+        print("\nHistorical ticket processing:")
+        print(result["ticket_processing"])
 

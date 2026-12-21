@@ -95,5 +95,11 @@
       "characters": 398,
       "quarantined_units": 0
     }
-  ]
+  ],
+  "ticket_processing": {
+    "raw_rows": 307,
+    "cleaned_rows": 295,
+    "removed_duplicates": 12,
+    "tickets_with_issues": 136
+  }
 }
