@@ -2,7 +2,8 @@
 extract.py - Step 1 of the TrustDesk data pipeline.
 
 Job: read PDF, DOCX and TXT files and return their text plus basic metadata.
-It does NOT clean, chunk, OCR or read CSV files - those are separate steps.
+If a PDF has no text at all (a scan), extract_document() hands it to ocr.py.
+It does NOT clean, chunk or read CSV files - those are separate steps.
 It only ever READS files. Original files are never changed.
 """
 
@@ -171,7 +172,7 @@ def extract_txt(path):
 def extract_document(path):
     """Pick the right extractor from the file extension and run it."""
     path = Path(path)
-    extension = path.suffix.lower()                       # ".PDF" -> ".pdf"
+    extension = path.suffix.lower()
 
     if not path.is_file():
         result = _new_result(path, extension.lstrip(".") or "unknown")
@@ -180,7 +181,20 @@ def extract_document(path):
         return result
 
     if extension == ".pdf":
-        return extract_pdf(path)
+        result = extract_pdf(path)
+
+        if result["status"] != "empty":
+            return result
+
+        try:
+            from pipeline.ocr import extract_pdf_with_ocr
+        except ImportError as error:
+            result["status"] = "error"
+            result["error"] = f"OCR is not available: {error}"
+            return result
+
+        return extract_pdf_with_ocr(path)
+
     if extension == ".docx":
         return extract_docx(path)
     if extension == ".txt":
