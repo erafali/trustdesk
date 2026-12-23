@@ -31,3 +31,8 @@ data/processed/*
 
 # Original assignment data - keep locally, do not upload
 data/raw/
+
+# Application audit logs
+logs/
+
+!.env.example

@@ -1,11 +1,13 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 import faiss
 import numpy as np
 
+from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
 from pipeline.manifest import load_manifest
@@ -28,6 +30,8 @@ METADATA_FILE = INDEX_DIR / "chunks.jsonl"
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 MODEL_CACHE = os.getenv("TRUSTDESK_MODEL_CACHE")
+
+RRF_K = 60
 
 
 # --------------------------------------------------
@@ -193,16 +197,14 @@ def build_vector_store():
 # --------------------------------------------------
 
 class RetrievalService:
-    """Load the vector store once and reuse it for searches."""
+    """Retrieve relevant chunks using FAISS and BM25."""
 
     def __init__(self):
 
         print("Initializing retrieval service...")
 
-        # Load model only once
         self.model = load_embedding_model()
 
-        # Load FAISS index and metadata only once
         if not INDEX_FILE.exists():
             raise FileNotFoundError(
                 "FAISS index not found. Build the vector store first."
@@ -229,14 +231,28 @@ class RetrievalService:
                 "FAISS index and chunk metadata counts do not match."
             )
 
-        # Validate sources against the current manifest
         validate_chunk_sources(self.chunks)
+
+        # Prepare BM25 keyword search
+        self.tokenized_chunks = [
+            self.tokenize(chunk["text"])
+            for chunk in self.chunks
+        ]
+
+        self.bm25 = BM25Okapi(self.tokenized_chunks)
 
         print("Retrieval service initialized successfully.")
         print("Loaded vectors:", self.index.ntotal)
+        print("Loaded BM25 documents:", len(self.tokenized_chunks))
+
+    @staticmethod
+    def tokenize(text):
+        """Convert text into lowercase word tokens."""
+
+        return re.findall(r"\b\w+\b", text.lower())
 
     def search(self, question, top_k=3):
-        """Search for relevant document chunks."""
+        """Combine semantic and keyword search using RRF."""
 
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question must be a non-empty string.")
@@ -244,7 +260,12 @@ class RetrievalService:
         if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
             raise ValueError("top_k must be a positive integer.")
 
-        # Convert question into an embedding
+        top_k = min(top_k, self.index.ntotal)
+
+        # ------------------------------------------
+        # A. FAISS semantic search
+        # ------------------------------------------
+
         question_embedding = self.model.encode(
             [question],
             convert_to_numpy=True,
@@ -256,28 +277,96 @@ class RetrievalService:
             dtype="float32"
         )
 
-        # Search FAISS
-        top_k = min(top_k, self.index.ntotal)
-
-        scores, ids = self.index.search(
+        dense_scores, dense_ids = self.index.search(
             question_embedding,
-            top_k
+            self.index.ntotal
         )
 
-        results = []
+        dense_rankings = {}
 
-        for score, chunk_id in zip(scores[0], ids[0]):
+        for rank, (score, chunk_id) in enumerate(
+            zip(dense_scores[0], dense_ids[0]),
+            start=1
+        ):
 
             if chunk_id == -1:
                 continue
 
-            result = self.chunks[int(chunk_id)].copy()
+            dense_rankings[int(chunk_id)] = {
+                "rank": rank,
+                "score": float(score)
+            }
 
-            result["similarity_score"] = float(score)
+        # ------------------------------------------
+        # B. BM25 keyword search
+        # ------------------------------------------
 
-            results.append(result)
+        question_tokens = self.tokenize(question)
 
-        return results
+        bm25_scores = self.bm25.get_scores(question_tokens)
+
+        bm25_order = np.argsort(bm25_scores)[::-1]
+
+        bm25_rankings = {}
+
+        for rank, chunk_id in enumerate(bm25_order, start=1):
+
+            bm25_rankings[int(chunk_id)] = {
+                "rank": rank,
+                "score": float(bm25_scores[chunk_id])
+            }
+
+        # ------------------------------------------
+        # C. Reciprocal Rank Fusion
+        # ------------------------------------------
+
+        combined_results = []
+
+        for chunk_id in range(len(self.chunks)):
+
+            dense_info = dense_rankings.get(chunk_id)
+            bm25_info = bm25_rankings.get(chunk_id)
+
+            rrf_score = 0.0
+
+            if dense_info:
+                rrf_score += 1 / (
+                    RRF_K + dense_info["rank"]
+                )
+
+            if bm25_info:
+                rrf_score += 1 / (
+                    RRF_K + bm25_info["rank"]
+                )
+
+            result = self.chunks[chunk_id].copy()
+
+            result["similarity_score"] = (
+                dense_info["score"] if dense_info else 0.0
+            )
+
+            result["bm25_score"] = (
+                bm25_info["score"] if bm25_info else 0.0
+            )
+
+            result["dense_rank"] = (
+                dense_info["rank"] if dense_info else None
+            )
+
+            result["bm25_rank"] = (
+                bm25_info["rank"] if bm25_info else None
+            )
+
+            result["rrf_score"] = rrf_score
+
+            combined_results.append(result)
+
+        combined_results.sort(
+            key=lambda item: item["rrf_score"],
+            reverse=True
+        )
+
+        return combined_results[:top_k]
 
 
 # --------------------------------------------------
@@ -286,7 +375,6 @@ class RetrievalService:
 
 if __name__ == "__main__":
 
-    # Build index if required
     if not INDEX_FILE.exists() or not METADATA_FILE.exists():
 
         summary = build_vector_store()
@@ -294,31 +382,43 @@ if __name__ == "__main__":
         print("\nVector store summary:")
         print(summary)
 
-    # Initialize service once
     retrieval = RetrievalService()
 
     questions = [
         "How many annual leave days do employees get?",
+        "How many annual leaves do I get?",
         "How often must employees change their passwords?",
         "How many days can employees work from home?"
     ]
 
-    # Reuse the same service for all questions
     for question in questions:
 
         print("\n" + "=" * 70)
 
         print("Employee question:", question)
 
-        results = retrieval.search(question, top_k=2)
+        results = retrieval.search(question, top_k=3)
 
         for number, result in enumerate(results, start=1):
 
             print(f"\nResult {number}")
+
             print("Source:", result["source"])
             print("Section:", result["section"])
-            print(
-                "Similarity:",
-                round(result["similarity_score"], 4)
-            )
+
+            print("Dense similarity:", round(
+                result["similarity_score"], 4
+            ))
+
+            print("BM25 score:", round(
+                result["bm25_score"], 4
+            ))
+
+            print("Dense rank:", result["dense_rank"])
+            print("BM25 rank:", result["bm25_rank"])
+
+            print("RRF score:", round(
+                result["rrf_score"], 6
+            ))
+
             print("Text:", result["text"])

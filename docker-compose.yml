@@ -1,0 +1,44 @@
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: trustdesk-backend
+
+    env_file:
+      - .env
+
+    environment:
+      TRUSTDESK_DB_PATH: /app/runtime-data/tickets.db
+      TRUSTDESK_MODEL_CACHE: /opt/model_cache
+
+    volumes:
+      - trustdesk_data:/app/runtime-data
+      - trustdesk_logs:/app/logs
+      - ./data/raw:/app/data/raw:ro
+
+    expose:
+      - "8000"
+
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    container_name: trustdesk-frontend
+
+    ports:
+      - "8080:80"
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
+volumes:
+  trustdesk_data:
+  trustdesk_logs:
