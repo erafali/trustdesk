@@ -31,6 +31,9 @@ services:
 
     container_name: trustdesk-frontend
 
+    environment:
+      TRUSTDESK_BACKEND_HOST: backend
+
     ports:
       - "8080:8080"
 
