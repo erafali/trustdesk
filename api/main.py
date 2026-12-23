@@ -197,6 +197,8 @@ def chat(request: Request, chat_request: ChatRequest):
 
 
     except Exception:
+        import logging
+        logging.exception("TrustDesk chat request failed")
         # Do not expose internal errors to employees
         raise HTTPException(
             status_code=503,
