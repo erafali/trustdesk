@@ -23,6 +23,7 @@ from slowapi.errors import RateLimitExceeded
 from common.audit import log_audit_event
 
 
+load_dotenv()
 
 # Create FastAPI application
 app = FastAPI(
@@ -31,15 +32,30 @@ app = FastAPI(
     version="1.0.0"
 )
 
+DEFAULT_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "https://thriving-courtesy-production-18fc2107.up.railway.app",
+]
+
+configured_origins = [
+    origin.strip()
+    for origin in os.getenv("TRUSTDESK_CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+allowed_origins = list(dict.fromkeys(
+    DEFAULT_ALLOWED_ORIGINS + configured_origins
+))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # Configure rate limiting using client IP address
@@ -66,9 +82,6 @@ app.add_exception_handler(
     RateLimitExceeded,
     audit_rate_limit_handler
 )
-
-# Load environment variables
-load_dotenv()
 
 # Bearer token authentication
 security = HTTPBearer(auto_error=False)

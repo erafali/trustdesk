@@ -99,10 +99,11 @@ The following practices were followed:
 | 2026-12-22 | RAG backend, retrieval and trust layer | Architecture guidance and debugging | Implemented and tested |
 | 2026-12-22 | FastAPI, Vue frontend and admin dashboard | Implementation and debugging assistance | Implemented and manually verified |
 | 2026-12-22 | Docker configuration and database persistence | Debugging and configuration review | Rebuilt and manually verified |
-| 2026-12-23 | Backend tests and final integration checks | Test guidance and debugging | 161 automated tests passed |
+| 2026-12-23 | Backend tests and final integration checks | Test guidance and debugging | 168 automated tests passed |
+| 2026-12-25 | Railway frontend/backend connectivity investigation | Log interpretation, network-path review, and regression-test design | Direct HTTPS API path and CORS regression test prepared; deployment verification pending |
 
 ## 6. Final Statement
 
-AI assistance helped accelerate development and improve understanding of unfamiliar technologies. However, generated suggestions were not treated as automatically correct.
+AI assistance helped accelerate development and improve understanding of unfamiliar technologies. During the Railway deployment review, Nginx logs showed 504 connection timeouts on the private-network proxy path while the backend public Swagger endpoint returned successful chat responses. A correction was prepared so the browser calls the backend public HTTPS API directly, with an explicit CORS allowlist and a frontend request timeout. This correction must be deployed and smoke-tested before it is described as operationally verified. However, generated suggestions were not treated as automatically correct.
 
 Issues were investigated, corrections were made, and the application was tested before considering the implementation complete.

@@ -19,8 +19,8 @@ services:
       - trustdesk_logs:/app/logs
       - ./data/raw:/app/data/raw:ro
 
-    expose:
-      - "8000"
+    ports:
+      - "8000:8000"
 
     restart: unless-stopped
 
@@ -28,11 +28,10 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
 
     container_name: trustdesk-frontend
-
-    environment:
-      TRUSTDESK_BACKEND_HOST: backend
 
     ports:
       - "8080:8080"

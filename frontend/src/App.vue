@@ -1,5 +1,9 @@
 
 <script>
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
+
 export default {
   name: "App",
 
@@ -55,22 +59,33 @@ export default {
       this.loading = true;
       this.error = null;
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000);
+
       try {
         const response = await fetch(
-          "/api/chat",
+          `${API_BASE_URL}/chat`,
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json"
             },
-            body: JSON.stringify({ question })
+            body: JSON.stringify({ question }),
+            signal: controller.signal
           }
         );
 
         if (!response.ok) {
-          throw new Error(
-            "Unable to get a response from TrustDesk."
-          );
+          let message = "TrustDesk could not process your request.";
+          try {
+            const errorBody = await response.json();
+            if (typeof errorBody.detail === "string") {
+              message = errorBody.detail;
+            }
+          } catch {
+            // Keep the safe fallback message for non-JSON responses.
+          }
+          throw new Error(message);
         }
 
         const result = await response.json();
@@ -81,9 +96,17 @@ export default {
         });
 
       } catch (err) {
-        this.error = err.message;
+        if (err.name === "AbortError") {
+          this.error = "TrustDesk took too long to respond. Please try again.";
+        } else if (err instanceof TypeError) {
+          this.error = "Could not connect to TrustDesk. Please try again.";
+        } else {
+          this.error = err.message || "Unable to get a response from TrustDesk.";
+        }
+        this.question = question;
 
       } finally {
+        clearTimeout(timeoutId);
         this.loading = false;
       }
     },
@@ -98,7 +121,7 @@ export default {
 
       try {
         const response = await fetch(
-          "/api/admin/tickets",
+          `${API_BASE_URL}/admin/tickets`,
           {
             headers: {
               Authorization: `Bearer ${this.adminKey}`
@@ -135,7 +158,7 @@ export default {
 
       try {
         const response = await fetch(
-          "/api/admin/tickets",
+          `${API_BASE_URL}/admin/tickets`,
           {
             headers: {
               Authorization: `Bearer ${this.adminToken}`
@@ -168,7 +191,7 @@ export default {
 
       try {
         const response = await fetch(
-          `/api/admin/tickets/${ticketId}/resolve`,
+          `${API_BASE_URL}/admin/tickets/${ticketId}/resolve`,
           {
             method: "PATCH",
             headers: {

@@ -55,9 +55,7 @@ Administrators can view and resolve these tickets through the admin dashboard.
                     v
              Vue 3 Chat UI
                     |
-                    v
-               Nginx Proxy
-                    |
+                    | HTTPS API request
                     v
               FastAPI Backend
                     |
@@ -324,6 +322,8 @@ Set the following values:
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 ADMIN_API_KEY=your_admin_api_key
+# Optional comma-separated extra browser origins:
+TRUSTDESK_CORS_ORIGINS=
 ```
 
 Use your own secret values. Do not commit `.env` to GitHub.
@@ -377,6 +377,10 @@ From the project root:
 docker compose up --build -d
 ```
 
+The Docker Compose build configures the frontend to call the backend at
+`http://localhost:8000`. For Railway, the frontend image defaults to the
+public backend URL `https://trustdesk-production.up.railway.app`.
+
 Docker builds the backend and frontend images and starts both services.
 
 ### Step 7: Open TrustDesk
@@ -387,11 +391,11 @@ Employee and admin interfaces:
 
 Backend API documentation:
 
-**http://localhost:8080/api/docs**
+**http://localhost:8000/docs**
 
 Backend health check:
 
-**http://localhost:8080/api/health**
+**http://localhost:8000/health**
 
 ### Useful Docker commands
 
@@ -434,6 +438,11 @@ docker compose down -v
 
 The API uses JSON request and response bodies.
 
+The browser calls the backend API directly using the Vite build-time setting
+`VITE_API_BASE_URL`. The backend CORS allowlist includes the deployed Railway
+frontend origin and local development origins. Nginx serves the static Vue
+application; it is not used as an API reverse proxy.
+
 FastAPI's interactive API documentation is available at `/docs` on the backend.
 
 ## 13. Running Tests
@@ -444,7 +453,9 @@ Run the complete backend test suite:
 python -m pytest -v
 ```
 
-The project currently has **161 passing automated tests**.
+The previously verified baseline was **168 passing automated tests**.
+The final network correction adds one CORS regression test; run the full suite
+again after applying the final patch before treating the updated total as passed.
 
 Tests cover areas including:
 
@@ -468,18 +479,18 @@ Run it using:
 python -m tests.retrieval_calibration
 ```
 
-The evaluation contains 20 questions:
+The evaluation contains 22 questions:
 
-- 15 questions expected to match available company documents.
+- 17 questions expected to match available company documents.
 - 5 questions about information not covered by the supplied documents.
 
 In the recorded evaluation:
 
-- Supported questions passed: 15/15.
+- Supported questions passed: 17/17.
 - Supported retrieval pass rate: 100%.
 - Unsupported questions requiring manual review: 5.
 
-All 15 supported questions retrieved their expected document within the top three results.
+All 17 supported questions retrieved their expected document within the top three results.
 
 **Note:** This evaluation checks document retrieval, not final answer correctness or complete trust-layer behaviour. Unsupported questions are marked for manual review rather than automatically counted as passed.
 

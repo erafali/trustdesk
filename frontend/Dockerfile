@@ -7,6 +7,12 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+
+# The browser calls the backend's public HTTPS API directly.
+# Override this build argument for another deployment environment.
+ARG VITE_API_BASE_URL=https://trustdesk-production.up.railway.app
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
 RUN npm run build
 
 
@@ -14,9 +20,6 @@ RUN npm run build
 FROM nginx:alpine
 
 COPY nginx-main.conf /etc/nginx/nginx.conf
-COPY nginx.conf.template /etc/nginx/templates/default.conf.template
-
-COPY --from=build /app/dist /usr/share/nginx/html
 
 RUN mkdir -p /tmp/client_temp \
     /tmp/proxy_temp \
@@ -31,11 +34,11 @@ RUN mkdir -p /tmp/client_temp \
     /tmp/scgi_temp \
     /tmp/nginx-conf
 
+COPY nginx.conf /tmp/nginx-conf/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
 USER nginx
 
 EXPOSE 8080
-
-ENV NGINX_ENVSUBST_FILTER=^TRUSTDESK_BACKEND_HOST$
-ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp/nginx-conf
 
 CMD ["nginx", "-g", "daemon off;"]

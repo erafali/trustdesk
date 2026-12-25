@@ -147,7 +147,7 @@ The Docker configuration applies the following controls:
 - Original company documents are mounted at `/app/data/raw` with read-only access.
 - API credentials are supplied through environment variables.
 - Persistent application data and audit logs use named Docker volumes.
-- The frontend is served through Nginx and communicates with the backend through the configured proxy.
+- Nginx serves the static frontend only. The browser calls the backend HTTPS API directly using the configured Vite API base URL. FastAPI CORS allows the exact Railway frontend origin and local development origins; additional origins can be configured through `TRUSTDESK_CORS_ORIGINS`.
 
 The application should not be run with real employee information using development credentials or publicly exposed administrative endpoints.
 
@@ -191,7 +191,7 @@ Run the automated tests with:
 python -m pytest -v
 ```
 
-**Latest recorded test result:** 161 tests passed.
+**Previously verified baseline:** 168 tests passed. The final frontend/API networking correction adds a CORS preflight regression test; rerun the complete suite after applying the patch before reporting the updated total as passed.
 
 These automated tests verify application behaviour. They do not constitute a complete penetration test or guarantee that the application is free from security vulnerabilities.
 

@@ -17,7 +17,37 @@ def test_health_check():
     assert response.json()["application"] == "TrustDesk"
 
 
-# 2. Valid employee question
+# 2. Railway frontend can call the public backend API.
+def test_railway_frontend_cors_preflight():
+    response = client.options(
+        "/chat",
+        headers={
+            "Origin": "https://thriving-courtesy-production-18fc2107.up.railway.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type"
+        }
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == (
+        "https://thriving-courtesy-production-18fc2107.up.railway.app"
+    )
+
+    local_response = client.options(
+        "/chat",
+        headers={
+            "Origin": "http://localhost:8080",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type"
+        }
+    )
+    assert local_response.status_code == 200
+    assert local_response.headers["access-control-allow-origin"] == (
+        "http://localhost:8080"
+    )
+
+
+# 3. Valid employee question
 
 def test_valid_chat(monkeypatch):
     audit_events = []
@@ -50,7 +80,7 @@ def test_valid_chat(monkeypatch):
 
 
 
-# 3. Empty question rejected
+# 4. Empty question rejected
 def test_empty_question_rejected():
     response = client.post(
         "/chat",
@@ -60,7 +90,7 @@ def test_empty_question_rejected():
     assert response.status_code == 422
 
 
-# 4. Question shorter than minimum length rejected
+# 5. Question shorter than minimum length rejected
 def test_short_question_rejected():
     response = client.post(
         "/chat",
@@ -70,7 +100,7 @@ def test_short_question_rejected():
     assert response.status_code == 422
 
 
-# 5. Question exceeding maximum length rejected
+# 6. Question exceeding maximum length rejected
 def test_long_question_rejected():
     response = client.post(
         "/chat",
@@ -80,7 +110,7 @@ def test_long_question_rejected():
     assert response.status_code == 422
 
 
-# 6. Admin cannot access tickets without authentication
+# 7. Admin cannot access tickets without authentication
 
 def test_admin_access_without_token(monkeypatch):
     monkeypatch.setenv("ADMIN_API_KEY", "correct-test-key")
@@ -100,7 +130,7 @@ def test_admin_access_without_token(monkeypatch):
 
 
 
-# 7. Admin cannot access tickets with an invalid token
+# 8. Admin cannot access tickets with an invalid token
 
 def test_admin_access_with_invalid_token(monkeypatch):
     monkeypatch.setenv("ADMIN_API_KEY", "correct-test-key")
@@ -123,7 +153,7 @@ def test_admin_access_with_invalid_token(monkeypatch):
 
 
 
-# 8. Authorized admin can view tickets
+# 9. Authorized admin can view tickets
 def test_admin_can_view_tickets(monkeypatch):
     monkeypatch.setenv("ADMIN_API_KEY", "correct-test-key")
 
@@ -147,7 +177,7 @@ def test_admin_can_view_tickets(monkeypatch):
     assert response.json()["total_tickets"] == 1
 
 
-# 9. Invalid ticket ID rejected
+# 10. Invalid ticket ID rejected
 def test_invalid_ticket_id_rejected(monkeypatch):
     monkeypatch.setenv("ADMIN_API_KEY", "correct-test-key")
 
@@ -159,7 +189,7 @@ def test_invalid_ticket_id_rejected(monkeypatch):
     assert response.status_code == 422
 
 
-# 10. Authorized admin can resolve a ticket
+# 11. Authorized admin can resolve a ticket
 def test_admin_can_resolve_ticket(monkeypatch):
     monkeypatch.setenv("ADMIN_API_KEY", "correct-test-key")
 
@@ -181,7 +211,7 @@ def test_admin_can_resolve_ticket(monkeypatch):
     assert response.json()["ticket"]["status"] == "Resolved"
 
 
-# 11. Rate limit blocks excessive chat requests
+# 12. Rate limit blocks excessive chat requests
 
 def test_chat_rate_limit(monkeypatch):
     audit_events = []
