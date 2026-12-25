@@ -29,6 +29,16 @@ questions = [
         "expected_title_terms": ("security", "policy"),
     },
     {
+        "question": "What is the minimum password length?",
+        "expected_title_terms": ("security", "policy"),
+        "expected_section_terms": ("passwords",),
+    },
+    {
+        "question": "What are the password requirements?",
+        "expected_title_terms": ("security", "policy"),
+        "expected_section_terms": ("passwords",),
+    },
+    {
         "question": "How many days do employees have to submit expense claims?",
         "expected_title_terms": ("expense", "claim"),
     },
@@ -143,9 +153,15 @@ def main():
             print("Evaluation: MANUAL REVIEW")
             continue
 
+        expected_section = item.get("expected_section_terms")
+
         matched = any(
-            title_matches(title, expected)
-            for title in retrieved_titles
+            title_matches(result["title"], expected)
+            and (
+                expected_section is None
+                or title_matches(result["section"], expected_section)
+            )
+            for result in results
         )
 
         if matched:

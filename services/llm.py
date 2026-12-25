@@ -6,11 +6,13 @@ from dotenv import load_dotenv
 from google import genai
 
 
-# Load environment variables from .env
 load_dotenv()
 
-
 MODEL_NAME = "gemini-3.5-flash-lite"
+
+
+class LLMServiceError(RuntimeError):
+    """Raised when the language model cannot complete a request."""
 
 
 def get_gemini_client():
@@ -51,19 +53,32 @@ EMPLOYEE QUESTION:
 ANSWER:
 """
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt
-    )
+    try:
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt
+        )
 
-    return response.text
+        if not response.text:
+            raise LLMServiceError("Gemini returned an empty answer.")
 
+        return response.text
+
+    except LLMServiceError:
+        raise
+    except Exception as exc:
+        raise LLMServiceError(
+            "The answer generation service is temporarily unavailable."
+        ) from exc
 
 
 def verify_answer(question, answer, context):
     """
-    Check whether the generated answer is supported
-    by the provided authoritative company information.
+    Verify whether the generated answer is supported by
+    authoritative company information.
+
+    A verification failure raises LLMServiceError.
+    It must not be treated as an unsupported answer.
     """
 
     client = get_gemini_client()
@@ -129,23 +144,20 @@ GENERATED ANSWER:
         result = json.loads(response.text)
 
         status = result.get("status")
-        reason = result.get("reason", "")
+        reason = result.get("reason")
 
         if status not in {"supported", "unsupported", "insufficient"}:
             raise ValueError("Invalid verification status.")
 
+        if not isinstance(reason, str):
+            raise ValueError("Invalid verification reason.")
+
         return {
             "status": status,
-            "reason": str(reason)
+            "reason": reason
         }
 
     except Exception as exc:
-        print(
-            f"Gemini verification error: "
-            f"{type(exc).__name__}: {exc}"
-        )
-
-        return {
-            "status": "unsupported",
-            "reason": "Answer verification could not be completed."
-        }
+        raise LLMServiceError(
+            "Answer verification is temporarily unavailable."
+        ) from exc

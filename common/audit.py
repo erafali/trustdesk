@@ -32,8 +32,35 @@ if not logger.handlers:
     logger.addHandler(handler)
 
 
+def mask_audit_value(value):
+    """Recursively mask PII in audit event values."""
+
+    if isinstance(value, str):
+        return mask_pii(value)
+
+    if isinstance(value, dict):
+        return {
+            key: mask_audit_value(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return [
+            mask_audit_value(item)
+            for item in value
+        ]
+
+    if isinstance(value, tuple):
+        return tuple(
+            mask_audit_value(item)
+            for item in value
+        )
+
+    return value
+
+
 def log_audit_event(event, details=None):
-    """Record an application event with PII masking."""
+    """Record a structured application event with recursive PII masking."""
 
     if not isinstance(event, str) or not event.strip():
         raise ValueError("Audit event must be a non-empty string.")
@@ -44,16 +71,8 @@ def log_audit_event(event, details=None):
     if not isinstance(details, dict):
         raise TypeError("Audit details must be a dictionary.")
 
-    # Mask personal information in all string values
-    safe_details = {}
+    safe_details = mask_audit_value(details)
 
-    for key, value in details.items():
-        if isinstance(value, str):
-            safe_details[key] = mask_pii(value)
-        else:
-            safe_details[key] = value
-
-    # Create structured audit record
     record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "event": mask_pii(event),

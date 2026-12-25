@@ -32,7 +32,8 @@ MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 MODEL_CACHE = os.getenv("TRUSTDESK_MODEL_CACHE")
 
 RRF_K = 60
-
+DENSE_WEIGHT = 2.0
+BM25_WEIGHT = 1.0
 
 # --------------------------------------------------
 # 2. Load document chunks
@@ -247,9 +248,26 @@ class RetrievalService:
 
     @staticmethod
     def tokenize(text):
-        """Convert text into lowercase word tokens."""
+        """Convert text into normalized lowercase word tokens."""
 
-        return re.findall(r"\b\w+\b", text.lower())
+        tokens = re.findall(r"\b[a-z0-9]+\b", text.lower())
+        normalized_tokens = []
+
+        for token in tokens:
+            # Convert common plural forms to singular.
+            if token.endswith("ies") and len(token) > 4:
+                token = token[:-3] + "y"
+            elif (
+                token.endswith("s")
+                and not token.endswith(("ss", "us", "is"))
+                and len(token) > 3
+                and token not in {"this", "thus", "news"}
+            ):
+                token = token[:-1]
+
+            normalized_tokens.append(token)
+
+        return normalized_tokens
 
     def search(self, question, top_k=3):
         """Combine semantic and keyword search using RRF."""
@@ -306,15 +324,21 @@ class RetrievalService:
         bm25_scores = self.bm25.get_scores(question_tokens)
 
         bm25_order = np.argsort(bm25_scores)[::-1]
-
         bm25_rankings = {}
+        bm25_rank = 1
 
-        for rank, chunk_id in enumerate(bm25_order, start=1):
+        for chunk_id in bm25_order:
+            score = float(bm25_scores[chunk_id])
+
+            # Ignore documents with no BM25 keyword match.
+            if score <= 0:
+                continue
 
             bm25_rankings[int(chunk_id)] = {
-                "rank": rank,
-                "score": float(bm25_scores[chunk_id])
+                "rank": bm25_rank,
+                "score": score
             }
+            bm25_rank += 1
 
         # ------------------------------------------
         # C. Reciprocal Rank Fusion
@@ -330,12 +354,12 @@ class RetrievalService:
             rrf_score = 0.0
 
             if dense_info:
-                rrf_score += 1 / (
+                rrf_score += DENSE_WEIGHT / (
                     RRF_K + dense_info["rank"]
                 )
 
             if bm25_info:
-                rrf_score += 1 / (
+                rrf_score += BM25_WEIGHT / (
                     RRF_K + bm25_info["rank"]
                 )
 

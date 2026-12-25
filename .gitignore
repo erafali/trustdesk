@@ -36,3 +36,6 @@ data/raw/
 logs/
 
 !.env.example
+
+# Local backup files
+*.bak
